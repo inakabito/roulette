@@ -262,16 +262,6 @@
       color: #020617;
       box-shadow: 0 8px 20px rgba(124, 45, 18, 0.45);
     }
-    .btn-stop {
-      width: 100%;
-      margin-top: 0.625rem;
-      padding: 0.625rem;
-      border-radius: 0.75rem;
-      background: rgba(225, 29, 72, 0.9);
-      color: #fff;
-      font-size: 0.75rem;
-      letter-spacing: 0.05em;
-    }
     .btn-sm {
       font-size: 0.6875rem;
       padding: 0.3rem 0.625rem;
@@ -577,7 +567,6 @@
         <button id="spin-ten-btn" type="button" class="btn btn-ten">10連回す</button>
       </div>
 
-      <button id="stop-btn" type="button" class="btn btn-stop hidden">■ 今すぐストップ</button>
     </section>
 
     <section id="history-card" class="card hidden">
@@ -660,8 +649,7 @@
       // 効果音
       const seSpin = new Audio('se/spin.mp3');
       const seResult = new Audio('se/result.mp3');
-      const seStop = new Audio('se/stop.mp3');
-      [seSpin, seResult, seStop].forEach(a => { a.preload = 'auto'; });
+      [seSpin, seResult].forEach(a => { a.preload = 'auto'; });
 
       function playSound(audio) {
         if (state.muted) return;
@@ -685,7 +673,6 @@
       let isSpinning = false;
       let currentAngle = 0;
       let animFrameId = null;
-      let pendingTarget = null;
 
       // DOM
       const canvas = document.getElementById('roulette-canvas');
@@ -695,7 +682,6 @@
       const muteLabel = document.getElementById('mute-label');
       const spinOneBtn = document.getElementById('spin-one-btn');
       const spinTenBtn = document.getElementById('spin-ten-btn');
-      const stopBtn = document.getElementById('stop-btn');
       const resultBanner = document.getElementById('result-banner');
       const resultSub = document.getElementById('result-sub');
       const resultMain = document.getElementById('result-main');
@@ -1038,7 +1024,6 @@
         spinOneBtn.disabled = active;
         spinTenBtn.disabled = active;
         resetBtn.disabled = active;
-        stopBtn.classList.toggle('hidden', !active);
         renderList();
         if (!active) renderProbBar();
       }
@@ -1085,7 +1070,6 @@
         resultBanner.classList.add('animate-blink-result');
 
         setSpinningUI(false);
-        pendingTarget = null;
       }
 
       function handleSpinOne() {
@@ -1099,7 +1083,6 @@
         if (delta < 0) delta += Math.PI * 2;
         const finalAngle = startAngle + 5 * Math.PI * 2 + delta;
 
-        pendingTarget = { picked, finalAngle };
         setSpinningUI(true);
         resultBanner.classList.remove('animate-blink-result');
         resultSub.textContent = '抽選中…';
@@ -1143,7 +1126,6 @@
         if (delta < 0) delta += Math.PI * 2;
         const finalAngle = startAngle + 4 * Math.PI * 2 + delta;
 
-        pendingTarget = { results, finalAngle, isTen: true };
         setSpinningUI(true);
         resultBanner.classList.remove('animate-blink-result');
         resultSub.textContent = '10連ガチャ回転中…';
@@ -1170,10 +1152,7 @@
 
           renderTenResults(results);
           setSpinningUI(false);
-          pendingTarget = null;
-        }
-
-        pendingTarget.finish = finishTen;
+          }
 
         function tick(now) {
           const elapsed = now - startTime;
@@ -1245,7 +1224,6 @@
         if (state.muted) {
           stopSound(seSpin);
           stopSound(seResult);
-          stopSound(seStop);
         }
         updateMuteUI();
         saveState();
@@ -1254,18 +1232,6 @@
 
       spinOneBtn.addEventListener('click', handleSpinOne);
       spinTenBtn.addEventListener('click', handleSpinTen);
-
-      stopBtn.addEventListener('click', () => {
-        if (!isSpinning || !pendingTarget) return;
-        playSound(seStop);
-        currentAngle = pendingTarget.finalAngle;
-        drawWheel();
-        if (pendingTarget.isTen && pendingTarget.finish) {
-          pendingTarget.finish();
-        } else {
-          finishSingleSpin(pendingTarget.picked);
-        }
-      });
 
       clearResultBtn.addEventListener('click', () => {
         historyCard.classList.add('hidden');
