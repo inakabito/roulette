@@ -658,9 +658,9 @@
       ];
 
       // 効果音
-      const seSpin = new Audio('se/電子ルーレットが徐々に止まる.mp3');
-      const seResult = new Audio('se/電子ルーレットの出目が点滅.mp3');
-      const seStop = new Audio('se/電子ルーレット停止ボタンを押す.mp3');
+      const seSpin = new Audio('se/spin.mp3');
+      const seResult = new Audio('se/result.mp3');
+      const seStop = new Audio('se/stop.mp3');
       [seSpin, seResult, seStop].forEach(a => { a.preload = 'auto'; });
 
       function playSound(audio) {
