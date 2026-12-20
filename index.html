@@ -1,0 +1,1322 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; media-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline'; img-src 'self' data:; object-src 'none'; base-uri 'self';" />
+  <title>確率指定ルーレット＆10連ガチャ</title>
+  <style>
+    :root {
+      --bg: #020617;
+      --card: rgba(15, 23, 42, 0.92);
+      --card-inner: rgba(2, 6, 23, 0.88);
+      --border: #1e293b;
+      --border-light: #334155;
+      --text: #f1f5f9;
+      --muted: #94a3b8;
+      --indigo: #6366f1;
+      --blue: #2563eb;
+      --amber: #f59e0b;
+      --orange: #ea580c;
+      --emerald: #10b981;
+      --emerald-dark: #059669;
+      --rose: #f43f5e;
+      --rose-bg: rgba(76, 5, 25, 0.55);
+      --rose-border: rgba(159, 18, 57, 0.65);
+    }
+
+    *, *::before, *::after {
+      box-sizing: border-box;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      background-color: var(--bg);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Hiragino Kaku Gothic ProN", "Noto Sans JP", sans-serif;
+      -webkit-font-smoothing: antialiased;
+      min-height: 100vh;
+    }
+
+    button, input {
+      font-family: inherit;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    @keyframes blinkResult {
+      0%, 100% { opacity: 1; transform: scale(1); }
+      50% { opacity: 0.45; transform: scale(1.03); }
+    }
+    .animate-blink-result {
+      animation: blinkResult 0.35s ease-in-out 4;
+    }
+
+    @keyframes popIn {
+      0% { opacity: 0; transform: translateY(8px) scale(0.95); }
+      100% { opacity: 1; transform: translateY(0) scale(1); }
+    }
+    .animate-pop-in {
+      animation: popIn 0.25s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+    }
+
+    /* Layout */
+    .app-container {
+      max-width: 28rem;
+      margin: 0 auto;
+      padding: 1rem 1rem 4rem;
+    }
+
+    .toast-container {
+      position: fixed;
+      top: 1rem;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 50;
+      display: flex;
+      flex-direction: column;
+      gap: 0.5rem;
+      width: 90%;
+      max-width: 24rem;
+      pointer-events: none;
+    }
+
+    .toast {
+      pointer-events: auto;
+      border-radius: 1rem;
+      border: 1px solid #475569;
+      padding: 0.625rem 1rem;
+      font-size: 0.75rem;
+      font-weight: 600;
+      text-align: center;
+      box-shadow: 0 10px 25px rgba(0, 0, 0, 0.4);
+      background: #1e293b;
+      color: #f1f5f9;
+      transition: opacity 0.25s, transform 0.25s;
+    }
+    .toast.success {
+      background: rgba(6, 78, 59, 0.95);
+      border-color: var(--emerald);
+      color: #d1fae5;
+    }
+    .toast.error {
+      background: rgba(136, 19, 55, 0.95);
+      border-color: var(--rose);
+      color: #ffe4e6;
+    }
+
+    /* Header */
+    .header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 1rem;
+    }
+    .title {
+      margin: 0;
+      font-size: 1.125rem;
+      font-weight: 800;
+      letter-spacing: -0.01em;
+      background: linear-gradient(90deg, #818cf8, #7dd3fc, #6ee7b7);
+      -webkit-background-clip: text;
+      background-clip: text;
+      color: transparent;
+    }
+    .subtitle {
+      margin: 0.125rem 0 0;
+      font-size: 0.6875rem;
+      color: var(--muted);
+    }
+
+    .mute-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.375rem;
+      padding: 0.5rem 0.75rem;
+      border-radius: 0.75rem;
+      background: rgba(30, 41, 59, 0.9);
+      border: 1px solid var(--border-light);
+      color: var(--text);
+      font-size: 0.75rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: transform 0.12s, background-color 0.15s, opacity 0.15s;
+    }
+    .mute-btn:hover { background: #334155; }
+    .mute-btn:active { transform: scale(0.95); }
+    .mute-btn.is-muted { opacity: 0.65; }
+
+    /* Cards */
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 1.5rem;
+      padding: 1rem;
+      box-shadow: 0 20px 35px rgba(0, 0, 0, 0.4);
+      margin-bottom: 1rem;
+    }
+    .card-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 0.75rem;
+    }
+    .card-title {
+      margin: 0;
+      font-size: 0.875rem;
+      font-weight: 700;
+      color: #e2e8f0;
+    }
+
+    /* Wheel */
+    .wheel-wrap {
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      margin: 0.25rem 0;
+    }
+    .pointer {
+      z-index: 10;
+      margin-bottom: -12px;
+      width: 0;
+      height: 0;
+      border-left: 12px solid transparent;
+      border-right: 12px solid transparent;
+      border-top: 20px solid #fbbf24;
+      filter: drop-shadow(0 2px 6px rgba(251, 191, 36, 0.7));
+    }
+    #roulette-canvas {
+      width: 260px;
+      height: 260px;
+      border-radius: 9999px;
+      border: 4px solid var(--border-light);
+      background: var(--bg);
+      box-shadow: 0 0 30px rgba(15, 23, 42, 0.9);
+      display: block;
+    }
+    @media (min-width: 480px) {
+      #roulette-canvas {
+        width: 280px;
+        height: 280px;
+      }
+    }
+
+    /* Result Banner */
+    .result-banner {
+      margin-top: 0.75rem;
+      min-height: 56px;
+      border-radius: 1rem;
+      background: var(--card-inner);
+      border: 1px solid var(--border);
+      padding: 0.625rem 1rem;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+    }
+    .result-sub {
+      font-size: 0.6875rem;
+      color: var(--muted);
+    }
+    .result-main {
+      font-size: 1.25rem;
+      font-weight: 800;
+      letter-spacing: 0.02em;
+      color: #fff;
+      max-width: 100%;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    /* Buttons */
+    .btn-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 0.75rem;
+      margin-top: 1rem;
+    }
+    .btn {
+      border: none;
+      border-radius: 1rem;
+      padding: 0.875rem 1rem;
+      font-size: 0.875rem;
+      font-weight: 700;
+      cursor: pointer;
+      transition: transform 0.12s, filter 0.15s, opacity 0.15s;
+    }
+    .btn:active:not(:disabled) { transform: scale(0.98); }
+    .btn:hover:not(:disabled) { filter: brightness(1.08); }
+    .btn:disabled { opacity: 0.4; cursor: not-allowed; }
+
+    .btn-one {
+      background: linear-gradient(135deg, var(--indigo), var(--blue));
+      color: #fff;
+      box-shadow: 0 8px 20px rgba(49, 46, 129, 0.45);
+    }
+    .btn-ten {
+      background: linear-gradient(135deg, var(--amber), var(--orange));
+      color: #020617;
+      box-shadow: 0 8px 20px rgba(124, 45, 18, 0.45);
+    }
+    .btn-stop {
+      width: 100%;
+      margin-top: 0.625rem;
+      padding: 0.625rem;
+      border-radius: 0.75rem;
+      background: rgba(225, 29, 72, 0.9);
+      color: #fff;
+      font-size: 0.75rem;
+      letter-spacing: 0.05em;
+    }
+    .btn-sm {
+      font-size: 0.6875rem;
+      padding: 0.3rem 0.625rem;
+      border-radius: 0.5rem;
+      background: #1e293b;
+      color: #cbd5e1;
+      border: 1px solid var(--border-light);
+      cursor: pointer;
+    }
+    .btn-sm:hover:not(:disabled) { background: #334155; }
+    .btn-sm:disabled { opacity: 0.4; cursor: not-allowed; }
+
+    .btn-link {
+      background: none;
+      border: none;
+      color: var(--muted);
+      font-size: 0.6875rem;
+      text-decoration: underline;
+      cursor: pointer;
+      padding: 0;
+    }
+    .btn-link:hover { color: #e2e8f0; }
+
+    /* History / 10-pull */
+    .summary-badges {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.375rem;
+      margin-bottom: 0.75rem;
+    }
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.375rem;
+      font-size: 0.6875rem;
+      font-weight: 700;
+      padding: 0.25rem 0.625rem;
+      border-radius: 9999px;
+      background: var(--bg);
+      border: 1px solid var(--border-light);
+    }
+    .dot {
+      width: 0.625rem;
+      height: 0.625rem;
+      border-radius: 9999px;
+      flex-shrink: 0;
+      display: inline-block;
+    }
+    .result-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 0.5rem;
+    }
+    .result-item {
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+      border-radius: 0.875rem;
+      background: var(--card-inner);
+      border: 1px solid var(--border);
+      padding: 0.5rem 0.75rem;
+      min-width: 0;
+    }
+    .result-num {
+      font-size: 0.625rem;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      color: #64748b;
+      width: 1rem;
+      flex-shrink: 0;
+    }
+    .result-name {
+      font-size: 0.75rem;
+      font-weight: 700;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      color: #fff;
+    }
+    .result-name.is-miss { color: var(--muted); }
+
+    /* Prob bar */
+    .prob-meta {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 0.75rem;
+      margin-bottom: 0.5rem;
+    }
+    .prob-total {
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-weight: 700;
+    }
+    .prob-total.ok { color: #34d399; }
+    .prob-total.partial { color: #38bdf8; }
+    .prob-total.over { color: #fb7185; }
+
+    .prob-bar {
+      width: 100%;
+      height: 1rem;
+      border-radius: 9999px;
+      overflow: hidden;
+      display: flex;
+      background: #1e293b;
+      border: 1px solid var(--border-light);
+    }
+    .prob-seg {
+      height: 100%;
+      transition: width 0.3s ease;
+      border-right: 1px solid rgba(2, 6, 23, 0.45);
+    }
+    .prob-seg:last-child { border-right: none; }
+
+    .note {
+      margin: 0.5rem 0 0;
+      font-size: 0.6875rem;
+      color: var(--muted);
+    }
+    .inline-error {
+      margin: 0.5rem 0 0;
+      font-size: 0.75rem;
+      font-weight: 600;
+      color: #fda4af;
+      background: var(--rose-bg);
+      border: 1px solid var(--rose-border);
+      border-radius: 0.75rem;
+      padding: 0.5rem 0.75rem;
+    }
+
+    /* Form */
+    .add-form {
+      display: flex;
+      gap: 0.5rem;
+      margin-bottom: 0.75rem;
+    }
+    .input {
+      background: var(--bg);
+      border: 1px solid var(--border-light);
+      color: var(--text);
+      border-radius: 0.75rem;
+      padding: 0.5rem 0.75rem;
+      font-size: 0.875rem;
+      outline: none;
+      transition: border-color 0.15s;
+    }
+    .input:focus { border-color: var(--indigo); }
+    .input::placeholder { color: #64748b; }
+
+    .input-label { flex: 1; min-width: 0; }
+    .prob-wrap {
+      position: relative;
+      width: 5.5rem;
+      flex-shrink: 0;
+    }
+    .input-prob {
+      width: 100%;
+      padding-left: 0.5rem;
+      padding-right: 1.5rem;
+      text-align: right;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    }
+    .pct-mark {
+      position: absolute;
+      right: 0.5rem;
+      top: 50%;
+      transform: translateY(-50%);
+      font-size: 0.75rem;
+      color: var(--muted);
+      pointer-events: none;
+    }
+    .btn-add {
+      flex-shrink: 0;
+      border: none;
+      border-radius: 0.75rem;
+      padding: 0.5rem 0.875rem;
+      background: var(--emerald-dark);
+      color: #fff;
+      font-size: 0.875rem;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .btn-add:hover { background: var(--emerald); }
+    .btn-add:active { transform: scale(0.95); }
+
+    /* Items list */
+    .items-list {
+      list-style: none;
+      margin: 0;
+      padding: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 0.5rem;
+    }
+    .empty-item {
+      text-align: center;
+      font-size: 0.75rem;
+      color: var(--muted);
+      padding: 1rem;
+      background: rgba(2, 6, 23, 0.6);
+      border: 1px dashed var(--border-light);
+      border-radius: 1rem;
+    }
+    .item-row {
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+      background: var(--card-inner);
+      border: 1px solid var(--border);
+      border-radius: 1rem;
+      padding: 0.5rem 0.625rem;
+    }
+    .item-dot {
+      width: 0.875rem;
+      height: 0.875rem;
+      border-radius: 9999px;
+      flex-shrink: 0;
+      border: 1px solid rgba(255, 255, 255, 0.25);
+    }
+    .item-name-input {
+      flex: 1;
+      min-width: 0;
+      background: transparent;
+      border: 1px solid transparent;
+      color: var(--text);
+      border-radius: 0.5rem;
+      padding: 0.25rem 0.5rem;
+      font-size: 0.875rem;
+      outline: none;
+    }
+    .item-name-input:focus {
+      background: #0f172a;
+      border-color: var(--indigo);
+    }
+    .item-prob-wrap {
+      position: relative;
+      width: 4.75rem;
+      flex-shrink: 0;
+    }
+    .item-prob-input {
+      width: 100%;
+      background: #0f172a;
+      border: 1px solid var(--border-light);
+      color: var(--text);
+      border-radius: 0.5rem;
+      padding: 0.25rem 1.25rem 0.25rem 0.375rem;
+      font-size: 0.75rem;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      text-align: right;
+      outline: none;
+    }
+    .item-prob-input:focus { border-color: var(--indigo); }
+    .item-del-btn {
+      flex-shrink: 0;
+      width: 1.75rem;
+      height: 1.75rem;
+      border: none;
+      border-radius: 0.5rem;
+      background: transparent;
+      color: var(--muted);
+      font-size: 0.875rem;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .item-del-btn:hover:not(:disabled) {
+      color: #fb7185;
+      background: rgba(136, 19, 55, 0.5);
+    }
+    .item-del-btn:disabled { opacity: 0.4; cursor: not-allowed; }
+
+    .hidden { display: none !important; }
+  </style>
+</head>
+<body>
+
+  <div id="toast-container" class="toast-container" aria-live="polite"></div>
+
+  <main class="app-container">
+    <header class="header">
+      <div>
+        <h1 class="title">確率指定ルーレット＆10連</h1>
+        <p class="subtitle">0.01%刻み対応・自動保存・オフライン完結</p>
+      </div>
+      <button id="mute-btn" type="button" aria-label="音量切替" class="mute-btn">
+        <span id="mute-icon">🔊</span>
+        <span id="mute-label">音ON</span>
+      </button>
+    </header>
+
+    <section class="card">
+      <div class="wheel-wrap">
+        <div class="pointer" aria-hidden="true"></div>
+        <canvas id="roulette-canvas" width="320" height="320"></canvas>
+      </div>
+
+      <div id="result-banner" class="result-banner" aria-live="polite">
+        <span class="result-sub" id="result-sub">ボタンを押してスタート！</span>
+        <span class="result-main" id="result-main">—</span>
+      </div>
+
+      <div class="btn-grid">
+        <button id="spin-one-btn" type="button" class="btn btn-one">1回回す</button>
+        <button id="spin-ten-btn" type="button" class="btn btn-ten">10連回す</button>
+      </div>
+
+      <button id="stop-btn" type="button" class="btn btn-stop hidden">■ 今すぐストップ</button>
+    </section>
+
+    <section id="history-card" class="card hidden">
+      <div class="card-header">
+        <h2 class="card-title">今回の結果</h2>
+        <button id="clear-result-btn" type="button" class="btn-link">閉じる</button>
+      </div>
+      <div id="summary-badges" class="summary-badges"></div>
+      <div id="result-grid" class="result-grid"></div>
+    </section>
+
+    <section class="card">
+      <div class="prob-meta">
+        <span class="card-title">確率配分バー</span>
+        <span id="total-prob-label" class="prob-total ok">合計 100.00%</span>
+      </div>
+      <div id="prob-bar" class="prob-bar"></div>
+      <p id="miss-note" class="note"></p>
+      <p id="prob-error" class="inline-error hidden"></p>
+    </section>
+
+    <section class="card">
+      <div class="card-header">
+        <h2 class="card-title">選択肢と確率（0.01%刻み）</h2>
+        <button id="reset-btn" type="button" class="btn-sm">リセット</button>
+      </div>
+
+      <form id="add-form" class="add-form">
+        <input
+          id="new-label"
+          type="text"
+          maxlength="30"
+          placeholder="項目名（例: SSR）"
+          class="input input-label"
+        />
+        <div class="prob-wrap">
+          <input
+            id="new-prob"
+            type="number"
+            step="0.01"
+            min="0.01"
+            max="100"
+            placeholder="10.00"
+            class="input input-prob"
+          />
+          <span class="pct-mark">%</span>
+        </div>
+        <button type="submit" class="btn-add">追加</button>
+      </form>
+      <p id="form-error" class="inline-error hidden" style="margin-top:0;margin-bottom:0.75rem;"></p>
+
+      <ul id="items-list" class="items-list"></ul>
+    </section>
+  </main>
+
+  <script>
+    (() => {
+      'use strict';
+
+      const STORAGE_KEY = 'prob_roulette_app_v3';
+      const TOTAL_BP = 10000; // 100.00% = 10000 (0.01% = 1)
+      const MAX_LABEL_LEN = 30;
+      const MAX_ITEMS = 100;
+      const HEX_COLOR_RE = /^#[0-9a-fA-F]{6}$/;
+      const MISS_COLOR = '#475569';
+      const MISS_LABEL = 'ハズレ（なし）';
+
+      const PALETTE = [
+        '#6366f1', '#ec4899', '#f59e0b', '#10b981', '#06b6d4',
+        '#8b5cf6', '#f97316', '#14b8a6', '#eab308', '#3b82f6',
+        '#f43f5e', '#84cc16'
+      ];
+
+      const DEFAULT_ITEMS = [
+        { id: 'd1', label: 'SSR（大当たり）', bp: 300, color: '#f59e0b' },
+        { id: 'd2', label: 'SR（当たり）', bp: 1200, color: '#ec4899' },
+        { id: 'd3', label: 'R（小当たり）', bp: 3500, color: '#6366f1' }
+      ];
+
+      // 効果音
+      const seSpin = new Audio('se/電子ルーレットが徐々に止まる.mp3');
+      const seResult = new Audio('se/電子ルーレットの出目が点滅.mp3');
+      const seStop = new Audio('se/電子ルーレット停止ボタンを押す.mp3');
+      [seSpin, seResult, seStop].forEach(a => { a.preload = 'auto'; });
+
+      function playSound(audio) {
+        if (state.muted) return;
+        try {
+          audio.pause();
+          audio.currentTime = 0;
+          const p = audio.play();
+          if (p && typeof p.catch === 'function') p.catch(() => {});
+        } catch (_) {}
+      }
+
+      function stopSound(audio) {
+        try {
+          audio.pause();
+          audio.currentTime = 0;
+        } catch (_) {}
+      }
+
+      // 状態
+      let state = { items: [], muted: false };
+      let isSpinning = false;
+      let currentAngle = 0;
+      let animFrameId = null;
+      let pendingTarget = null;
+
+      // DOM
+      const canvas = document.getElementById('roulette-canvas');
+      const ctx = canvas.getContext('2d');
+      const muteBtn = document.getElementById('mute-btn');
+      const muteIcon = document.getElementById('mute-icon');
+      const muteLabel = document.getElementById('mute-label');
+      const spinOneBtn = document.getElementById('spin-one-btn');
+      const spinTenBtn = document.getElementById('spin-ten-btn');
+      const stopBtn = document.getElementById('stop-btn');
+      const resultBanner = document.getElementById('result-banner');
+      const resultSub = document.getElementById('result-sub');
+      const resultMain = document.getElementById('result-main');
+      const historyCard = document.getElementById('history-card');
+      const summaryBadges = document.getElementById('summary-badges');
+      const resultGrid = document.getElementById('result-grid');
+      const clearResultBtn = document.getElementById('clear-result-btn');
+      const totalProbLabel = document.getElementById('total-prob-label');
+      const probBar = document.getElementById('prob-bar');
+      const missNote = document.getElementById('miss-note');
+      const probError = document.getElementById('prob-error');
+      const addForm = document.getElementById('add-form');
+      const newLabelInput = document.getElementById('new-label');
+      const newProbInput = document.getElementById('new-prob');
+      const formError = document.getElementById('form-error');
+      const itemsList = document.getElementById('items-list');
+      const resetBtn = document.getElementById('reset-btn');
+      const toastContainer = document.getElementById('toast-container');
+
+      // 暗号論的に安全な一様乱数 [0, max)（モジュロバイアス回避）
+      function secureRandomInt(max) {
+        if (!Number.isInteger(max) || max <= 0) return 0;
+        if (window.crypto && typeof window.crypto.getRandomValues === 'function') {
+          const range = 0x100000000;
+          const limit = range - (range % max);
+          const buf = new Uint32Array(1);
+          let val;
+          do {
+            window.crypto.getRandomValues(buf);
+            val = buf[0];
+          } while (val >= limit);
+          return val % max;
+        }
+        return Math.floor(Math.random() * max);
+      }
+
+      function secureRandomFloat() {
+        if (window.crypto && typeof window.crypto.getRandomValues === 'function') {
+          const buf = new Uint32Array(1);
+          window.crypto.getRandomValues(buf);
+          return buf[0] / 0x100000000;
+        }
+        return Math.random();
+      }
+
+      const uid = () => {
+        if (window.crypto && typeof window.crypto.randomUUID === 'function') {
+          return window.crypto.randomUUID();
+        }
+        return 'id-' + Date.now().toString(36) + '-' + secureRandomInt(1e9).toString(36);
+      };
+
+      const sanitizeColor = (c, fallback) =>
+        (typeof c === 'string' && HEX_COLOR_RE.test(c)) ? c : fallback;
+
+      const sanitizeLabel = (s) =>
+        (typeof s === 'string') ? s.trim().slice(0, MAX_LABEL_LEN) : '';
+
+      const formatPct = (bp) => (bp / 100).toFixed(2) + '%';
+      const toBp = (raw) => {
+        const num = Number(raw);
+        if (!Number.isFinite(num)) return NaN;
+        return Math.round(num * 100);
+      };
+
+      function showToast(message, type = 'info') {
+        const el = document.createElement('div');
+        el.className = `toast animate-pop-in ${type === 'success' || type === 'error' ? type : ''}`;
+        el.textContent = message;
+        toastContainer.appendChild(el);
+        setTimeout(() => {
+          el.style.opacity = '0';
+          el.style.transform = 'translateY(-6px)';
+          setTimeout(() => el.remove(), 260);
+        }, 2200);
+      }
+
+      function saveState() {
+        try {
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+        } catch (_) {}
+      }
+
+      function loadState() {
+        try {
+          const raw = localStorage.getItem(STORAGE_KEY);
+          if (raw) {
+            const parsed = JSON.parse(raw);
+            if (parsed && Array.isArray(parsed.items)) {
+              const cleaned = [];
+              for (let i = 0; i < Math.min(parsed.items.length, MAX_ITEMS); i++) {
+                const it = parsed.items[i];
+                if (!it || typeof it !== 'object') continue;
+                const label = sanitizeLabel(it.label);
+                const bp = Math.round(Number(it.bp));
+                if (!label || !Number.isFinite(bp) || bp <= 0 || bp > TOTAL_BP) continue;
+                cleaned.push({
+                  id: (typeof it.id === 'string' && it.id.length <= 64) ? it.id : uid(),
+                  label,
+                  bp,
+                  color: sanitizeColor(it.color, PALETTE[cleaned.length % PALETTE.length])
+                });
+              }
+              state.items = cleaned;
+              state.muted = Boolean(parsed.muted);
+              return;
+            }
+          }
+        } catch (_) {}
+        state.items = DEFAULT_ITEMS.map(it => ({ ...it }));
+        state.muted = false;
+      }
+
+      function getEffectiveSegments() {
+        const sumBp = state.items.reduce((acc, it) => acc + it.bp, 0);
+        const segments = state.items.map(it => ({ ...it, isMiss: false }));
+        if (sumBp < TOTAL_BP) {
+          segments.push({
+            id: '__miss__',
+            label: MISS_LABEL,
+            bp: TOTAL_BP - sumBp,
+            color: MISS_COLOR,
+            isMiss: true
+          });
+        }
+        return { segments, sumBp };
+      }
+
+      function updateMuteUI() {
+        muteIcon.textContent = state.muted ? '🔇' : '🔊';
+        muteLabel.textContent = state.muted ? '音OFF' : '音ON';
+        muteBtn.classList.toggle('is-muted', state.muted);
+      }
+
+      function drawWheel() {
+        const { segments, sumBp } = getEffectiveSegments();
+        const w = canvas.width;
+        const h = canvas.height;
+        const cx = w / 2;
+        const cy = h / 2;
+        const r = Math.min(cx, cy) - 4;
+
+        ctx.clearRect(0, 0, w, h);
+
+        if (segments.length === 0 || sumBp === 0) {
+          ctx.beginPath();
+          ctx.arc(cx, cy, r, 0, Math.PI * 2);
+          ctx.fillStyle = MISS_COLOR;
+          ctx.fill();
+          ctx.fillStyle = '#f8fafc';
+          ctx.font = 'bold 18px sans-serif';
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.fillText(MISS_LABEL, cx, cy);
+          return;
+        }
+
+        const totalAngleBp = sumBp > TOTAL_BP ? sumBp : TOTAL_BP;
+        let start = currentAngle - Math.PI / 2;
+
+        segments.forEach(seg => {
+          const slice = (seg.bp / totalAngleBp) * Math.PI * 2;
+          const end = start + slice;
+
+          ctx.beginPath();
+          ctx.moveTo(cx, cy);
+          ctx.arc(cx, cy, r, start, end);
+          ctx.closePath();
+          ctx.fillStyle = seg.color;
+          ctx.fill();
+          ctx.lineWidth = 1.5;
+          ctx.strokeStyle = '#0f172a';
+          ctx.stroke();
+
+          if (slice >= 0.22) {
+            ctx.save();
+            ctx.translate(cx, cy);
+            ctx.rotate(start + slice / 2);
+            ctx.textAlign = 'right';
+            ctx.textBaseline = 'middle';
+            ctx.fillStyle = '#ffffff';
+            ctx.font = 'bold 13px sans-serif';
+            const text = seg.label.length > 9 ? seg.label.slice(0, 9) + '…' : seg.label;
+            ctx.shadowColor = 'rgba(0,0,0,0.6)';
+            ctx.shadowBlur = 4;
+            ctx.fillText(text, r - 14, 0);
+            ctx.restore();
+          }
+
+          start = end;
+        });
+
+        ctx.beginPath();
+        ctx.arc(cx, cy, 18, 0, Math.PI * 2);
+        ctx.fillStyle = '#0f172a';
+        ctx.fill();
+        ctx.lineWidth = 3;
+        ctx.strokeStyle = '#e2e8f0';
+        ctx.stroke();
+      }
+
+      function renderProbBar() {
+        const { segments, sumBp } = getEffectiveSegments();
+        probBar.innerHTML = '';
+
+        totalProbLabel.textContent = `合計 ${(sumBp / 100).toFixed(2)}%`;
+
+        if (sumBp > TOTAL_BP) {
+          totalProbLabel.className = 'prob-total over';
+          probError.textContent = `合計確率が100%を超えています（現在 ${(sumBp / 100).toFixed(2)}%）。100.00%以下になるように調整してください。`;
+          probError.classList.remove('hidden');
+          missNote.textContent = '';
+          spinOneBtn.disabled = true;
+          spinTenBtn.disabled = true;
+        } else {
+          totalProbLabel.className = sumBp === TOTAL_BP ? 'prob-total ok' : 'prob-total partial';
+          probError.classList.add('hidden');
+          if (!isSpinning) {
+            spinOneBtn.disabled = false;
+            spinTenBtn.disabled = false;
+          }
+          const missBp = TOTAL_BP - sumBp;
+          missNote.textContent = missBp > 0
+            ? `※ 残りの ${(missBp / 100).toFixed(2)}% は自動で「${MISS_LABEL}」として扱われます。`
+            : '※ すべての確率が設定済みです（ハズレ枠なし）。';
+        }
+
+        const denom = sumBp > TOTAL_BP ? sumBp : TOTAL_BP;
+        segments.forEach(seg => {
+          const div = document.createElement('div');
+          div.style.width = `${(seg.bp / denom) * 100}%`;
+          div.style.backgroundColor = seg.color;
+          div.title = `${seg.label}: ${formatPct(seg.bp)}`;
+          div.className = 'prob-seg';
+          probBar.appendChild(div);
+        });
+      }
+
+      function renderList() {
+        itemsList.innerHTML = '';
+        if (state.items.length === 0) {
+          const empty = document.createElement('li');
+          empty.className = 'empty-item';
+          empty.textContent = '項目がありません（今は100%「ハズレ（なし）」になります）';
+          itemsList.appendChild(empty);
+          return;
+        }
+
+        state.items.forEach(item => {
+          const li = document.createElement('li');
+          li.className = 'item-row';
+
+          const colorDot = document.createElement('span');
+          colorDot.className = 'item-dot';
+          colorDot.style.backgroundColor = item.color;
+
+          const nameInput = document.createElement('input');
+          nameInput.type = 'text';
+          nameInput.value = item.label;
+          nameInput.maxLength = MAX_LABEL_LEN;
+          nameInput.disabled = isSpinning;
+          nameInput.className = 'item-name-input';
+          nameInput.setAttribute('aria-label', '項目名');
+          nameInput.addEventListener('change', () => {
+            const val = sanitizeLabel(nameInput.value);
+            if (!val) {
+              nameInput.value = item.label;
+              showToast('項目名は空にできません', 'error');
+              return;
+            }
+            item.label = val;
+            nameInput.value = val;
+            saveState();
+            drawWheel();
+            renderProbBar();
+          });
+
+          const probWrap = document.createElement('div');
+          probWrap.className = 'item-prob-wrap';
+          const probInput = document.createElement('input');
+          probInput.type = 'number';
+          probInput.step = '0.01';
+          probInput.min = '0.01';
+          probInput.max = '100';
+          probInput.value = (item.bp / 100).toFixed(2);
+          probInput.disabled = isSpinning;
+          probInput.className = 'item-prob-input';
+          probInput.setAttribute('aria-label', '確率');
+          probInput.addEventListener('change', () => {
+            const bp = toBp(probInput.value);
+            if (!Number.isFinite(bp) || bp <= 0 || bp > TOTAL_BP) {
+              probInput.value = (item.bp / 100).toFixed(2);
+              showToast('0.01%〜100.00%の範囲で入力してください', 'error');
+              return;
+            }
+            item.bp = bp;
+            probInput.value = (bp / 100).toFixed(2);
+            saveState();
+            drawWheel();
+            renderProbBar();
+          });
+          const pctMark = document.createElement('span');
+          pctMark.className = 'pct-mark';
+          pctMark.style.fontSize = '0.625rem';
+          pctMark.style.right = '0.375rem';
+          pctMark.textContent = '%';
+          probWrap.appendChild(probInput);
+          probWrap.appendChild(pctMark);
+
+          const delBtn = document.createElement('button');
+          delBtn.type = 'button';
+          delBtn.disabled = isSpinning;
+          delBtn.setAttribute('aria-label', '削除');
+          delBtn.className = 'item-del-btn';
+          delBtn.textContent = '✕';
+          delBtn.addEventListener('click', () => {
+            state.items = state.items.filter(it => it.id !== item.id);
+            saveState();
+            renderAll();
+            showToast(`「${item.label}」を削除しました`, 'info');
+          });
+
+          li.appendChild(colorDot);
+          li.appendChild(nameInput);
+          li.appendChild(probWrap);
+          li.appendChild(delBtn);
+          itemsList.appendChild(li);
+        });
+      }
+
+      function renderAll() {
+        updateMuteUI();
+        drawWheel();
+        renderProbBar();
+        renderList();
+      }
+
+      function setSpinningUI(active) {
+        isSpinning = active;
+        spinOneBtn.disabled = active;
+        spinTenBtn.disabled = active;
+        resetBtn.disabled = active;
+        stopBtn.classList.toggle('hidden', !active);
+        renderList();
+        if (!active) renderProbBar();
+      }
+
+      function drawOnce(segments) {
+        const rand = secureRandomInt(TOTAL_BP);
+        let cumulative = 0;
+        for (const seg of segments) {
+          cumulative += seg.bp;
+          if (rand < cumulative) return seg;
+        }
+        return segments[segments.length - 1] || {
+          id: '__miss__',
+          label: MISS_LABEL,
+          bp: TOTAL_BP,
+          color: MISS_COLOR,
+          isMiss: true
+        };
+      }
+
+      function getTargetAngleForSegment(segments, targetSeg) {
+        let startBp = 0;
+        for (const seg of segments) {
+          if (seg.id === targetSeg.id) break;
+          startBp += seg.bp;
+        }
+        const offsetBp = startBp + targetSeg.bp * (0.15 + secureRandomFloat() * 0.7);
+        const targetSliceAngle = (offsetBp / TOTAL_BP) * Math.PI * 2;
+        return (Math.PI * 2 - (targetSliceAngle % (Math.PI * 2))) % (Math.PI * 2);
+      }
+
+      function finishSingleSpin(picked) {
+        if (animFrameId !== null) {
+          cancelAnimationFrame(animFrameId);
+          animFrameId = null;
+        }
+        stopSound(seSpin);
+        playSound(seResult);
+
+        resultSub.textContent = picked.isMiss ? '結果（自動補完ハズレ）' : `結果（確率 ${formatPct(picked.bp)}）`;
+        resultMain.textContent = picked.label;
+        resultBanner.classList.remove('animate-blink-result');
+        void resultBanner.offsetWidth;
+        resultBanner.classList.add('animate-blink-result');
+
+        setSpinningUI(false);
+        pendingTarget = null;
+      }
+
+      function handleSpinOne() {
+        const { segments, sumBp } = getEffectiveSegments();
+        if (isSpinning || sumBp > TOTAL_BP) return;
+
+        const picked = drawOnce(segments);
+        const desired = getTargetAngleForSegment(segments, picked);
+        const startAngle = ((currentAngle % (Math.PI * 2)) + Math.PI * 2) % (Math.PI * 2);
+        let delta = desired - startAngle;
+        if (delta < 0) delta += Math.PI * 2;
+        const finalAngle = startAngle + 5 * Math.PI * 2 + delta;
+
+        pendingTarget = { picked, finalAngle };
+        setSpinningUI(true);
+        resultBanner.classList.remove('animate-blink-result');
+        resultSub.textContent = '抽選中…';
+        resultMain.textContent = '？？？';
+        playSound(seSpin);
+
+        const duration = 2600;
+        const startTime = performance.now();
+
+        function tick(now) {
+          const elapsed = now - startTime;
+          const t = Math.min(elapsed / duration, 1);
+          const eased = 1 - Math.pow(1 - t, 3);
+          currentAngle = startAngle + (finalAngle - startAngle) * eased;
+          drawWheel();
+
+          if (t < 1) {
+            animFrameId = requestAnimationFrame(tick);
+          } else {
+            currentAngle = finalAngle;
+            drawWheel();
+            finishSingleSpin(picked);
+          }
+        }
+        animFrameId = requestAnimationFrame(tick);
+      }
+
+      function handleSpinTen() {
+        const { segments, sumBp } = getEffectiveSegments();
+        if (isSpinning || sumBp > TOTAL_BP) return;
+
+        const results = [];
+        for (let i = 0; i < 10; i++) {
+          results.push(drawOnce(segments));
+        }
+
+        const lastPicked = results[results.length - 1];
+        const desired = getTargetAngleForSegment(segments, lastPicked);
+        const startAngle = ((currentAngle % (Math.PI * 2)) + Math.PI * 2) % (Math.PI * 2);
+        let delta = desired - startAngle;
+        if (delta < 0) delta += Math.PI * 2;
+        const finalAngle = startAngle + 4 * Math.PI * 2 + delta;
+
+        pendingTarget = { results, finalAngle, isTen: true };
+        setSpinningUI(true);
+        resultBanner.classList.remove('animate-blink-result');
+        resultSub.textContent = '10連ガチャ回転中…';
+        resultMain.textContent = '抽選中！';
+        showToast('10連スタート！', 'info');
+        playSound(seSpin);
+
+        const duration = 1800;
+        const startTime = performance.now();
+
+        function finishTen() {
+          if (animFrameId !== null) {
+            cancelAnimationFrame(animFrameId);
+            animFrameId = null;
+          }
+          stopSound(seSpin);
+          playSound(seResult);
+
+          resultSub.textContent = '10連結果が出揃いました！';
+          resultMain.textContent = '10回抽選完了';
+          resultBanner.classList.remove('animate-blink-result');
+          void resultBanner.offsetWidth;
+          resultBanner.classList.add('animate-blink-result');
+
+          renderTenResults(results);
+          setSpinningUI(false);
+          pendingTarget = null;
+        }
+
+        pendingTarget.finish = finishTen;
+
+        function tick(now) {
+          const elapsed = now - startTime;
+          const t = Math.min(elapsed / duration, 1);
+          const eased = 1 - Math.pow(1 - t, 3);
+          currentAngle = startAngle + (finalAngle - startAngle) * eased;
+          drawWheel();
+
+          if (t < 1) {
+            animFrameId = requestAnimationFrame(tick);
+          } else {
+            currentAngle = finalAngle;
+            drawWheel();
+            finishTen();
+          }
+        }
+        animFrameId = requestAnimationFrame(tick);
+      }
+
+      function renderTenResults(results) {
+        const counts = new Map();
+        results.forEach(r => {
+          const prev = counts.get(r.label) || { count: 0, color: r.color, isMiss: r.isMiss };
+          prev.count += 1;
+          counts.set(r.label, prev);
+        });
+
+        summaryBadges.innerHTML = '';
+        counts.forEach((info, label) => {
+          const badge = document.createElement('span');
+          badge.className = 'badge';
+          const dot = document.createElement('span');
+          dot.className = 'dot';
+          dot.style.backgroundColor = info.color;
+          const txt = document.createElement('span');
+          txt.textContent = `${label}: ${info.count}回`;
+          badge.appendChild(dot);
+          badge.appendChild(txt);
+          summaryBadges.appendChild(badge);
+        });
+
+        resultGrid.innerHTML = '';
+        results.forEach((r, idx) => {
+          const card = document.createElement('div');
+          card.style.animationDelay = `${idx * 35}ms`;
+          card.className = 'result-item animate-pop-in';
+          const num = document.createElement('span');
+          num.className = 'result-num';
+          num.textContent = `${idx + 1}`;
+          const dot = document.createElement('span');
+          dot.className = 'dot';
+          dot.style.backgroundColor = r.color;
+          const name = document.createElement('span');
+          name.className = `result-name ${r.isMiss ? 'is-miss' : ''}`;
+          name.textContent = r.label;
+          card.appendChild(num);
+          card.appendChild(dot);
+          card.appendChild(name);
+          resultGrid.appendChild(card);
+        });
+
+        historyCard.classList.remove('hidden');
+        historyCard.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+      }
+
+      // Events
+      muteBtn.addEventListener('click', () => {
+        state.muted = !state.muted;
+        if (state.muted) {
+          stopSound(seSpin);
+          stopSound(seResult);
+          stopSound(seStop);
+        }
+        updateMuteUI();
+        saveState();
+        showToast(state.muted ? '効果音をミュートにしました' : '効果音をオンにしました', 'info');
+      });
+
+      spinOneBtn.addEventListener('click', handleSpinOne);
+      spinTenBtn.addEventListener('click', handleSpinTen);
+
+      stopBtn.addEventListener('click', () => {
+        if (!isSpinning || !pendingTarget) return;
+        playSound(seStop);
+        currentAngle = pendingTarget.finalAngle;
+        drawWheel();
+        if (pendingTarget.isTen && pendingTarget.finish) {
+          pendingTarget.finish();
+        } else {
+          finishSingleSpin(pendingTarget.picked);
+        }
+      });
+
+      clearResultBtn.addEventListener('click', () => {
+        historyCard.classList.add('hidden');
+      });
+
+      addForm.addEventListener('submit', (e) => {
+        e.preventDefault();
+        formError.classList.add('hidden');
+        if (state.items.length >= MAX_ITEMS) {
+          formError.textContent = `登録できる項目は最大${MAX_ITEMS}件までです。`;
+          formError.classList.remove('hidden');
+          return;
+        }
+        const label = sanitizeLabel(newLabelInput.value);
+        const rawProb = newProbInput.value;
+        const bp = toBp(rawProb);
+
+        if (!label) {
+          formError.textContent = '項目名を入力してください。';
+          formError.classList.remove('hidden');
+          return;
+        }
+        if (!rawProb || !Number.isFinite(bp) || bp <= 0 || bp > TOTAL_BP) {
+          formError.textContent = '確率は 0.01 〜 100.00 の数値で入力してください。';
+          formError.classList.remove('hidden');
+          return;
+        }
+
+        const color = PALETTE[state.items.length % PALETTE.length];
+        state.items.push({ id: uid(), label, bp, color });
+        newLabelInput.value = '';
+        newProbInput.value = '';
+        saveState();
+        renderAll();
+        showToast(`「${label}」(${formatPct(bp)}) を追加しました`, 'success');
+      });
+
+      resetBtn.addEventListener('click', () => {
+        if (isSpinning) return;
+        state.items = DEFAULT_ITEMS.map(it => ({ ...it }));
+        historyCard.classList.add('hidden');
+        resultSub.textContent = 'ボタンを押してスタート！';
+        resultMain.textContent = '—';
+        saveState();
+        renderAll();
+        showToast('初期設定にリセットしました', 'info');
+      });
+
+      loadState();
+      renderAll();
+    })();
+  </script>
+</body>
+</html>
